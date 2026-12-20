@@ -55,3 +55,21 @@ test('siteUrl() rejects a non-https origin', () => {
   assert.throws(() => siteUrl({ SITE_URL: 'javascript:alert(1)' }));
   assert.throws(() => siteUrl({ SITE_URL: 'http://evil.example' }));
 });
+
+test('Vercel production is always live, even with PAYFAST_SANDBOX unset or "true"', () => {
+  const keys = { PAYFAST_MERCHANT_ID: '123', PAYFAST_MERCHANT_KEY: 'k', PAYFAST_PASSPHRASE: 'p' };
+  for (const v of [undefined, '', 'true']) {
+    const c = loadConfig({ VERCEL_ENV: 'production', PAYFAST_SANDBOX: v, ...keys });
+    assert.equal(c.sandbox, false, String(v));
+    assert.match(c.processUrl, /^https:\/\/www\.payfast\.co\.za\//);
+  }
+});
+
+test('Vercel production without keys throws instead of using the test merchant', () => {
+  assert.throws(() => loadConfig({ VERCEL_ENV: 'production' }), /PAYFAST_MERCHANT_ID is required on production/);
+  assert.throws(() => loadConfig({ VERCEL_ENV: 'production', PAYFAST_MERCHANT_ID: '1', PAYFAST_MERCHANT_KEY: 'k' }), /PAYFAST_PASSPHRASE/);
+});
+
+test('preview deployments keep the sandbox default', () => {
+  assert.equal(loadConfig({ VERCEL_ENV: 'preview' }).sandbox, true);
+});
